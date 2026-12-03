@@ -1,0 +1,12 @@
+services:
+  ghost-publish:
+    build: .
+    container_name: ghost-publish
+    # Binds localhost only on purpose: the service is NOT exposed to
+    # the internet directly. Andrea exposes it over HTTPS through his
+    # reverse proxy (see README.md), which is the only public entry.
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    restart: unless-stopped
