@@ -33,11 +33,20 @@ Ghost (EN or IT site, chosen by the "site" field)
   "slug": "markets-daily-digest-2026-12-03",
   "status": "published",
   "tags": ["markets-daily-digest"],
-  "authors": ["marketsresearchlabs"],
+  "authors": ["6b01b739d46dbb0001644c84"],
   "mobiledoc": "<mobiledoc JSON as a string>",
   "custom_excerpt": "..."
 }
 ```
+
+Authors are Ghost author ids (24 hex chars) or email addresses.
+A plain name does **not** work: Ghost rejects `{"name": ...}` with
+`Validation error, cannot save post`. The MarketsResearchLabs staff
+ids are `6b01b739d46dbb0001644c84` (EN) and
+`6b01b75f28a9640001b63d78` (IT), verified 2026-12-03. An empty authors
+list is omitted from the Ghost request (Ghost then defaults to the
+owner staff user) instead of being sent as `[]`, which Ghost also
+rejects.
 
 `GET /health` returns `{"ok": true}`.
 
@@ -105,8 +114,10 @@ curl http://127.0.0.1:8000/health
 ```
 
 Real publish test (from any machine that can reach the public URL).
-This publishes a real post — do it once with the live endpoint, then
-verify it in a browser (or `curl -s -o /dev/null -w "%{http_code}\n" <url>`):
+This creates a real draft — use `"status": "draft"` for the first
+test, then verify it in Ghost Admin (or
+`curl -s -o /dev/null -w "%{http_code}\n" <url>`, which must return
+404 for a draft) and delete it there:
 
 ```bash
 curl -s -X POST "$PUBLISH_ENDPOINT_URL/publish" \
@@ -117,18 +128,17 @@ curl -s -X POST "$PUBLISH_ENDPOINT_URL/publish" \
   "site": "en",
   "title": "ghost-publish test — delete me",
   "slug": "ghost-publish-test-delete-me",
-  "status": "published",
+  "status": "draft",
   "tags": ["markets-daily-digest"],
-  "authors": ["marketsresearchlabs"],
+  "authors": ["6b01b739d46dbb0001644c84"],
   "mobiledoc": "{\"version\":\"0.3.1\",\"atoms\":[],\"cards\":[[\"html\",{\"cardName\":\"html\",\"html\":\"<p>test</p>\"}]],\"markups\":[],\"sections\":[[10,0]]}",
   "custom_excerpt": "test post from the ghost-publish endpoint — delete me"
 }
 EOF
-# → {"id": "...", "url": "https://quantmarketsresearch.com/ghost-publish-test-delete-me/", ...}
+# → {"id": "...", "url": "https://quantmarketsresearch.com/ghost-publish-test-delete-me/", "status": "draft", ...}
 ```
 
-Then delete the test post in Ghost Admin. There is no dry-run mode on
-purpose: a draft would not prove the publish path works.
+Then delete the test draft in Ghost Admin.
 
 Local mock test (no Ghost, no Docker needed) — see `test_mock.py`:
 

@@ -21,6 +21,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import sys
 import time
 from typing import List, Optional
@@ -108,6 +109,29 @@ class PublishRequest(BaseModel):
         return v
 
 
+_ID_RE = re.compile(r"^[0-9a-f]{24}$")
+
+
+def _ghost_authors(authors: List[str]) -> List[dict]:
+    """Map author strings to Ghost Admin API author objects.
+
+    Ghost identifies authors by id or email, never by name: sending
+    {"name": "marketsresearchlabs"} fails validation with
+    "Validation error, cannot save post". A 24-hex string is an
+    author id, a string with "@" is an email, anything else is
+    treated as the author slug.
+    """
+    out = []
+    for a in authors:
+        if _ID_RE.match(a):
+            out.append({"id": a})
+        elif "@" in a:
+            out.append({"email": a})
+        else:
+            out.append({"slug": a})
+    return out
+
+
 def _ghost_jwt(admin_key: str) -> str:
     """Sign a Ghost Admin API JWT (HS256) from an 'id:secret' key.
 
@@ -151,8 +175,13 @@ def publish(req: PublishRequest, authorization: Optional[str] = Header(None)):
         "status": req.status,
         "mobiledoc": req.mobiledoc,
         "tags": [{"name": t} for t in req.tags],
-        "authors": [{"name": a} for a in req.authors],
     }
+    # Authors are sent only when given: an empty list fails Ghost
+    # validation (a post needs at least one author), while omitting
+    # the key lets Ghost default to the owner staff user.
+    authors = _ghost_authors(req.authors)
+    if authors:
+        post["authors"] = authors
     if req.custom_excerpt is not None:
         post["custom_excerpt"] = req.custom_excerpt
     log.info(
@@ -199,7 +228,13 @@ def _ghost_error_detail(resp: httpx.Response) -> str:
     try:
         errors = resp.json().get("errors", [])
         if errors:
-            return str(errors[0].get("message") or errors[0])
+            e = errors[0]
+            parts = [str(e.get("message") or e)]
+            if e.get("context"):
+                parts.append("context: " + str(e["context"]))
+            if e.get("property"):
+                parts.append("property: " + str(e["property"]))
+            return "; ".join(parts)[:500]
     except (ValueError, AttributeError):
         pass
     text = resp.text.strip()

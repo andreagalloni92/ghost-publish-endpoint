@@ -10,7 +10,9 @@ What it checks:
   4. POST /publish (EN) -> 200 with the post id+url, and the fake
      Ghost saw a valid Admin API JWT (HS256, right kid, aud
      "/admin/", 5-minute expiry) plus the exact payload shape:
-     mobiledoc stays a string, tags/authors are [{"name": ...}].
+     mobiledoc stays a string, tags are [{"name": ...}], authors are
+     [{"id"|"email"|"slug": ...}] (a plain name is never sent: Ghost
+     rejects {"name": ...} with "Validation error, cannot save post").
   5. POST /publish (IT) -> same, against the /it/ base path.
   6. Ghost returning an error -> the endpoint returns 502 carrying
      Ghost's message.
@@ -121,10 +123,17 @@ class FakeGhostHandler(BaseHTTPRequestHandler):
             not isinstance(t, dict) or set(t) != {"name"} for t in post["tags"]
         ):
             STATE.payload_errors.append("tags are not [{name}]")
-        if not isinstance(post.get("authors"), list) or any(
-            not isinstance(a, dict) or set(a) != {"name"} for a in post["authors"]
+        # Authors: a list of single-key objects (id, email or slug).
+        # The key may be absent entirely (Ghost defaults to the owner).
+        authors = post.get("authors", None)
+        if authors is not None and (
+            not isinstance(authors, list)
+            or any(
+                not isinstance(a, dict) or set(a) not in ({"id"}, {"email"}, {"slug"})
+                for a in authors
+            )
         ):
-            STATE.payload_errors.append("authors are not [{name}]")
+            STATE.payload_errors.append("authors are not [{id|email|slug}]")
         for field in ("title", "slug", "status"):
             if field not in post:
                 STATE.payload_errors.append(f"missing field {field}")
@@ -252,7 +261,7 @@ def main() -> int:
               f"paths: {[r[0] for r in en_seen]}")
         check("Ghost JWT valid (kid/aud/expiry)",
               not STATE.jwt_errors, "; ".join(STATE.jwt_errors))
-        check("posts payload shape (mobiledoc string, [{name}] tags/authors)",
+        check("posts payload shape (mobiledoc string, [{name}] tags, [{slug}] authors)",
               not STATE.payload_errors, "; ".join(STATE.payload_errors))
         if en_seen:
             sent = en_seen[0][2]["posts"][0]
@@ -262,7 +271,29 @@ def main() -> int:
                   and sent.get("status") == "published"
                   and sent.get("custom_excerpt") == "test excerpt"
                   and sent.get("tags") == [{"name": "markets-daily-digest"}]
-                  and sent.get("authors") == [{"name": "marketsresearchlabs"}])
+                  and sent.get("authors") == [{"slug": "marketsresearchlabs"}])
+
+        # Author id strings are forwarded as {"id": ...}.
+        before = len(STATE.requests)
+        id_post = dict(good, authors=["6b01b739d46dbb0001644c84"],
+                       slug="ghost-publish-test-author-id")
+        status, body = http("POST", base + "/publish", id_post,
+                            {"Authorization": f"Bearer {TEST_PUBLISH_SECRET}"})
+        id_seen = STATE.requests[before][2]["posts"][0] if len(STATE.requests) > before else {}
+        check("author id string -> Ghost receives [{\"id\": ...}]",
+              status == 200
+              and id_seen.get("authors") == [{"id": "6b01b739d46dbb0001644c84"}],
+              f"got {status} {body}")
+
+        # Empty authors are omitted, not sent as [] (Ghost rejects []).
+        before = len(STATE.requests)
+        no_author_post = dict(good, authors=[], slug="ghost-publish-test-no-author")
+        status, body = http("POST", base + "/publish", no_author_post,
+                            {"Authorization": f"Bearer {TEST_PUBLISH_SECRET}"})
+        no_author_seen = STATE.requests[before][2]["posts"][0] if len(STATE.requests) > before else {}
+        check("empty authors -> authors key omitted from Ghost payload",
+              status == 200 and "authors" not in no_author_seen,
+              f"got {status} {body}")
 
         before = len(STATE.requests)
         it_post = dict(good, site="it", slug="ghost-publish-test-it",
