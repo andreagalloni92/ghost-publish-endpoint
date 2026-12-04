@@ -7,8 +7,8 @@ signing the request with that site's Admin API key — the one job
 Zapier used to do (Ghost Admin API JWT signing, server-side).
 
 Sites (base URLs configurable, defaults are the live domains):
-  en: https://quantmarketsresearch.com
-  it: https://quantmarketsresearch.com/it
+  en: https://digest.quantmarketsresearch.com
+  it: https://digest.quantmarketsresearch.com/it
 
 Auth:  Authorization: Bearer <PUBLISH_SECRET>
 Config: strictly from env — no defaults for keys or the secret.

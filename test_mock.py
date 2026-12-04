@@ -142,7 +142,7 @@ class FakeGhostHandler(BaseHTTPRequestHandler):
             return
         self._send(201, {"posts": [{
             "id": FAKE_POST_ID,
-            "url": f"https://quantmarketsresearch.com/{post.get('slug')}/",
+            "url": f"https://digest.quantmarketsresearch.com/{post.get('slug')}/",
             "slug": post.get("slug"),
             "title": post.get("title"),
             "status": post.get("status"),

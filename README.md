@@ -9,8 +9,8 @@ API (JWT signed with the site's Admin API key).
 
 Sites:
 
-- EN: `https://quantmarketsresearch.com`
-- IT: `https://quantmarketsresearch.com/it`
+- EN: `https://digest.quantmarketsresearch.com`
+- IT: `https://digest.quantmarketsresearch.com/it`
 
 Posts publish **automatically** — there is no approval step in this path
 (Andrea's explicit decision, 3 Dec 2026). The morning *email* sends are
@@ -135,7 +135,7 @@ curl -s -X POST "$PUBLISH_ENDPOINT_URL/publish" \
   "custom_excerpt": "test post from the ghost-publish endpoint — delete me"
 }
 EOF
-# → {"id": "...", "url": "https://quantmarketsresearch.com/ghost-publish-test-delete-me/", "status": "draft", ...}
+# → {"id": "...", "url": "https://digest.quantmarketsresearch.com/ghost-publish-test-delete-me/", "status": "draft", ...}
 ```
 
 Then delete the test draft in Ghost Admin.
